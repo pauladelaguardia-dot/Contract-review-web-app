@@ -29,6 +29,12 @@
       <button type="button" id="rail-upload" class="rail-btn" aria-label="Upload contract" data-tooltip="Upload contract">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
       </button>
+
+      <button type="button" id="feedback-open" class="rail-btn rail-btn--feedback" aria-label="Feedback"
+              aria-haspopup="dialog" aria-controls="feedback-dialog" data-tooltip="Feedback">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M8 8h9"/><path d="M8 12h6"/></svg>
+        <span class="rail-btn__label">Feedback</span>
+      </button>
     </nav>
 
     <main class="workspace">
@@ -144,6 +150,92 @@
     </main>
   </div>
 
+  <!-- Feedback dialog -->
+  <dialog class="modal" id="feedback-dialog" aria-labelledby="feedback-title" aria-describedby="feedback-subtitle">
+    <div class="modal__panel">
+      <header class="modal__header">
+        <div>
+          <h2 class="section-title" id="feedback-title">Send feedback</h2>
+          <p class="caption" id="feedback-subtitle">Tell us how Contract Review is working for you.</p>
+        </div>
+        <button type="button" class="btn-icon" id="feedback-close" aria-label="Close feedback">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+        </button>
+      </header>
+
+      <form class="feedback-form" id="feedback-form" novalidate>
+        <div class="modal__body">
+          <div class="banner banner--danger" id="feedback-banner" role="alert" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+            <p class="banner__text" id="feedback-banner-text"></p>
+          </div>
+
+          <fieldset class="feedback-fields" id="feedback-fields">
+            <fieldset class="field rating" id="rating-field" aria-describedby="rating-error">
+              <legend class="field__label">Rating</legend>
+              <div class="rating__options">
+                <input type="radio" name="rating" id="rating-1" value="1" class="sr-only" required />
+                <label for="rating-1" class="rating__option">1</label>
+                <input type="radio" name="rating" id="rating-2" value="2" class="sr-only" />
+                <label for="rating-2" class="rating__option">2</label>
+                <input type="radio" name="rating" id="rating-3" value="3" class="sr-only" />
+                <label for="rating-3" class="rating__option">3</label>
+                <input type="radio" name="rating" id="rating-4" value="4" class="sr-only" />
+                <label for="rating-4" class="rating__option">4</label>
+                <input type="radio" name="rating" id="rating-5" value="5" class="sr-only" />
+                <label for="rating-5" class="rating__option">5</label>
+              </div>
+              <div class="rating__scale" aria-hidden="true"><span>Poor</span><span>Excellent</span></div>
+              <p class="field__error" id="rating-error" hidden></p>
+            </fieldset>
+
+            <div class="field">
+              <label class="field__label" for="feedback-comment">Feedback</label>
+              <textarea id="feedback-comment" class="input textarea" rows="4" maxlength="2000" required
+                        aria-describedby="feedback-comment-error feedback-comment-count"
+                        placeholder="What worked well, and what could be better?"></textarea>
+              <div class="field__meta">
+                <p class="field__error" id="feedback-comment-error" hidden></p>
+                <span class="field__count" id="feedback-comment-count">0 / 2000</span>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label class="field__label" for="feedback-name">Name <span class="field__optional">(optional)</span></label>
+                <input id="feedback-name" class="input" type="text" maxlength="100" autocomplete="name" />
+              </div>
+              <div class="field">
+                <label class="field__label" for="feedback-email">Email <span class="field__optional">(optional)</span></label>
+                <input id="feedback-email" class="input" type="email" maxlength="254" autocomplete="email"
+                       aria-describedby="feedback-email-error" />
+                <p class="field__error" id="feedback-email-error" hidden></p>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+
+        <footer class="modal__footer">
+          <button type="button" class="btn-secondary" id="feedback-cancel">Cancel</button>
+          <button type="submit" class="btn-primary" id="feedback-submit">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="feedback-submit__label">Send feedback</span>
+          </button>
+        </footer>
+      </form>
+
+      <div class="feedback-success" id="feedback-success" role="status" hidden>
+        <span class="feedback-success__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>
+        </span>
+        <p class="section-title">Thanks for your feedback</p>
+        <p class="lead">Your feedback has been sent.</p>
+        <button type="button" class="btn-primary" id="feedback-done">Close</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="app.js"></script>
+  <script src="feedback.js"></script>
 </body>
 </html>
