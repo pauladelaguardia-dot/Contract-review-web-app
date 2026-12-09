@@ -105,10 +105,26 @@
       <!-- Zone C: assistant -->
       <section class="pane pane--assistant" id="pane-assistant" aria-label="Assistant">
         <header class="pane-header">
-          <h2 class="section-title">Assistant</h2>
+          <div class="pane-header__title">
+            <button type="button" class="btn-icon" id="history-back" aria-label="Back" data-tooltip="Back" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <h2 class="section-title" id="assistant-title">Assistant</h2>
+          </div>
           <span class="badge badge--neutral context-chip" id="context-chip" hidden></span>
+          <button type="button" class="btn-secondary btn-sm" id="history-open" aria-controls="history-view">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+            <span>History</span>
+          </button>
         </header>
 
+        <!-- Chat history: list of contracts, then one contract's saved conversation -->
+        <div class="history-view" id="history-view" hidden>
+          <div class="history-body" id="history-body" aria-live="polite"></div>
+          <p class="footnote" id="history-footnote" hidden></p>
+        </div>
+
+        <div class="chat-view" id="chat-view">
         <div class="thread-wrap">
           <div class="thread" id="thread" role="log" aria-live="polite" aria-label="Conversation">
             <div class="thread-empty" id="thread-empty">
@@ -146,6 +162,7 @@
           </div>
         </form>
         <p class="footnote">AI-generated answers. Verify them against the contract.</p>
+        </div>
       </section>
     </main>
   </div>
@@ -235,7 +252,11 @@
     </div>
   </dialog>
 
+  <script src="env.js"></script>
+  <script src="supabase.js"></script>
+  <script src="chat-store.js"></script>
   <script src="app.js"></script>
+  <script src="history.js"></script>
   <script src="feedback.js"></script>
 </body>
 </html>

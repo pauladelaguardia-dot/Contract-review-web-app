@@ -1,25 +1,26 @@
-// ---------- Feedback form (frontend only) ----------
+// ---------- Feedback form ----------
 // Kept separate from app.js so the contract review flow is untouched.
-// Submission is mocked for now; replace submitFeedback() with the Supabase
-// insert when the backend is ready.
+// Submissions are inserted into the Supabase table "feedback" (insert-only RLS).
 (() => {
-  // ---------- Temporary mock submit ----------
-  const MOCK_DELAY_MS = 1200;
-  // To test the error state, open the app with ?feedback=fail in the URL.
-  const MOCK_SHOULD_FAIL = new URLSearchParams(location.search).get("feedback") === "fail";
+  const SEND_ERROR = "Your feedback couldn't be sent. Please try again.";
 
   // Receives { rating, comment, name, email }. Resolves on success, rejects on failure.
-  function submitFeedback(payload) {
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (MOCK_SHOULD_FAIL) {
-          reject(new Error("Your feedback couldn't be sent. Please try again."));
-        } else {
-          console.info("[mock] Feedback submitted:", payload);
-          resolve();
-        }
-      }, MOCK_DELAY_MS);
-    });
+  async function submitFeedback(payload) {
+    if (!window.supabaseRest || !supabaseRest.configured) {
+      console.error("[feedback] Supabase is not configured (env.js).");
+      throw new Error(SEND_ERROR);
+    }
+    try {
+      await supabaseRest.insert("feedback", {
+        rating: payload.rating,
+        feedback: payload.comment,
+        name: payload.name,
+        email: payload.email,
+      });
+    } catch (err) {
+      console.error("[feedback] Insert failed:", err);
+      throw new Error(SEND_ERROR); // friendly message; details stay in the console
+    }
   }
 
   // ---------- Elements ----------
@@ -106,9 +107,11 @@
     clearError(emailError, [email]);
   }
 
+  // Only whole numbers 1–5 count as a rating, whatever the radio value says
   function selectedRating() {
     const checked = form.querySelector('input[name="rating"]:checked');
-    return checked ? Number(checked.value) : null;
+    const value = checked ? Number(checked.value) : NaN;
+    return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
   }
 
   // Returns the first invalid control, or null when the form is valid.
@@ -124,9 +127,12 @@
     if (!comment.value.trim()) {
       setError(commentError, [comment], "Please write your feedback.");
       firstInvalid = firstInvalid || comment;
+    } else if (comment.value.trim().length > comment.maxLength) {
+      setError(commentError, [comment], `Please keep your feedback under ${comment.maxLength} characters.`);
+      firstInvalid = firstInvalid || comment;
     }
     const emailValue = email.value.trim();
-    if (emailValue && !EMAIL_PATTERN.test(emailValue)) {
+    if (emailValue && (emailValue.length > email.maxLength || !EMAIL_PATTERN.test(emailValue))) {
       setError(emailError, [email], "Enter a valid email address, or leave it empty.");
       firstInvalid = firstInvalid || email;
     }
@@ -188,7 +194,7 @@
       doneBtn.focus();
     } catch (err) {
       // Keep everything the user typed so they can try again
-      bannerText.textContent = err.message || "Your feedback couldn't be sent. Please try again.";
+      bannerText.textContent = err.message || SEND_ERROR;
       banner.hidden = false;
     } finally {
       setSubmitting(false);

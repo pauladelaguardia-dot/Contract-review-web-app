@@ -13,6 +13,7 @@ let ingesting = false;     // an upload is being indexed
 let busy = false;          // a chat question is waiting for an answer
 let currentFile = null;    // the contract shown in the viewer
 let ingestFailed = false;  // the last upload could not be indexed
+let currentContractName = null; // chat history key: file name without extension
 
 // ---------- Elements ----------
 const $ = (id) => document.getElementById(id);
@@ -57,6 +58,7 @@ const ICONS = {
   copy: ["M9 9h10v10H9z", "M5 15V5h10"],
   check: ["M5 12l5 5 9-10"],
   alert: ["M12 8v5", "M12 16h.01", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"],
+  history: ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5", "M12 7v5l3 2"],
 };
 
 let currentPdfUrl = null;
@@ -129,7 +131,13 @@ function loadFile(file) {
   contextChip.textContent = file.name;
   contextChip.title = file.name;
 
+  // A different contract starts its own conversation; its saved chat is loaded below
+  const name = contractNameFromFile(file);
+  if (name !== currentContractName) messages.replaceChildren();
+  currentContractName = name;
+
   ingestContract(file);
+  loadCurrentHistory(name);
 }
 
 [railUploadBtn, replaceBtn, bannerUploadBtn].forEach((btn) =>
@@ -190,7 +198,7 @@ async function ingestContract(file) {
       throw new Error(`Indexing failed: the ingestion webhook returned an error (HTTP ${res.status}).`);
     }
     contractReady = true;
-    if (messages.children.length) addThreadNote(`New contract indexed: ${file.name}`);
+    if (messages.children.length) addThreadNote(`Contract indexed: ${file.name}`);
   } catch (err) {
     ingestFailed = true;
     showUploadError(describeError(err, "ingestion") + " Please upload the contract again.");
@@ -321,15 +329,72 @@ function addThreadNote(text) {
   scrollToLatest(false);
 }
 
-function createTurn(text) {
+// One question + answer pair. Shared by the live chat and chat history.
+function buildTurn(text) {
   const turn = el("div", "turn");
   const question = el("div", "question", text);
   const answer = el("div", "answer");
   turn.append(question, answer);
+  return { turn, answer };
+}
+
+function createTurn(text) {
+  const { turn, answer } = buildTurn(text);
   messages.appendChild(turn);
   renderThreadEmpty();
   scrollToLatest(true);
   return answer;
+}
+
+// A saved turn from Supabase, rendered exactly like a live answer
+function buildSavedTurn(row) {
+  const { turn, answer } = buildTurn(row.question);
+  renderAnswer(answer, rowToResult(row), false);
+  return turn;
+}
+
+// ---------- Saved chat for the contract being reviewed ----------
+// Loads the contract's earlier questions from Supabase so they survive a reload.
+let historyLoadId = 0;
+
+async function loadCurrentHistory(name) {
+  const loadId = ++historyLoadId;
+  if (!window.supabaseRest || !supabaseRest.configured) return;
+
+  const status = el("p", "thread-note", "Loading earlier messages…");
+  messages.prepend(status);
+  renderThreadEmpty();
+
+  try {
+    const rows = await fetchContractMessages(name);
+    if (loadId !== historyLoadId) return; // a different contract was loaded meanwhile
+    if (!rows.length) {
+      status.remove();
+      renderThreadEmpty();
+      return;
+    }
+    const earlier = document.createDocumentFragment();
+    earlier.appendChild(
+      el("p", "thread-note", rows.length === 1 ? "1 earlier question from chat history" : `${rows.length} earlier questions from chat history`)
+    );
+    rows.forEach((row) => earlier.appendChild(buildSavedTurn(row)));
+    status.replaceWith(earlier);
+    renderThreadEmpty();
+    scrollToLatest(true);
+  } catch (err) {
+    if (loadId !== historyLoadId) return;
+    console.error("[chat history] Could not load earlier messages:", err);
+    const failed = el("div", "inline-error");
+    failed.append(el("span", null, "Couldn't load earlier messages."));
+    const retry = el("button", "btn-secondary btn-sm", "Retry");
+    retry.type = "button";
+    retry.addEventListener("click", () => {
+      failed.remove();
+      loadCurrentHistory(name);
+    });
+    failed.appendChild(retry);
+    status.replaceWith(failed);
+  }
 }
 
 function answerShell(answerEl, modifier) {
@@ -418,7 +483,7 @@ function renderCopyButton(text) {
 }
 
 // Answer → sources → reasoning, each block only when the response has it.
-function renderAnswer(answerEl, { response, citation, reasoning }) {
+function renderAnswer(answerEl, { response, citation, reasoning }, scroll = true) {
   const body = answerShell(answerEl);
 
   const text = el("div", "answer__text");
@@ -432,7 +497,7 @@ function renderAnswer(answerEl, { response, citation, reasoning }) {
   actions.appendChild(renderCopyButton(response));
   body.appendChild(actions);
 
-  scrollToLatest(false);
+  if (scroll) scrollToLatest(false);
 }
 
 function renderError(answerEl, message, onRetry) {
@@ -455,16 +520,18 @@ function setBusy(value) {
   updateChatState();
 }
 
-async function runTurn(answerEl, text) {
+async function runTurn(answerEl, text, contractName) {
   renderLoading(answerEl);
   setBusy(true);
   try {
     const result = await askWebhook(text);
     renderAnswer(answerEl, result);
+    // Saved after the answer is on screen; failures are only logged
+    saveChatMessage({ contractName, question: text, ...result });
   } catch (err) {
     // Retry re-sends the same question through the same request
     renderError(answerEl, describeError(err, "chat"), () => {
-      if (!busy && !ingesting && contractReady) runTurn(answerEl, text);
+      if (!busy && !ingesting && contractReady) runTurn(answerEl, text, contractName);
     });
   } finally {
     setBusy(false);
@@ -476,7 +543,7 @@ async function send(text) {
   text = text.trim();
   if (!text || busy || ingesting || !contractReady) return false;
   const answerEl = createTurn(text);
-  await runTurn(answerEl, text);
+  await runTurn(answerEl, text, currentContractName || UNTITLED_CONTRACT);
   return true;
 }
 
