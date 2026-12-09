@@ -7,7 +7,7 @@
   // Receives { rating, comment, name, email }. Resolves on success, rejects on failure.
   async function submitFeedback(payload) {
     if (!window.supabaseRest || !supabaseRest.configured) {
-      console.error("[feedback] Supabase is not configured (env.js).");
+      console.error("[feedback] Supabase is not configured (config.js).");
       throw new Error(SEND_ERROR);
     }
     try {

@@ -1,3 +1,5 @@
-# Local config with the Supabase URL and publishable key (see env.example.js)
-env.js
+# Local secrets and config (see config.example.js)
+.env
+.env.*
+config.js
 .DS_Store

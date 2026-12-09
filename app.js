@@ -1,9 +1,20 @@
 // ---------- Configuration ----------
+// URLs come from window.APP_CONFIG, defined in config.js (see config.example.js).
 // Ingestion: the PDF is sent once, right after upload, as multipart/form-data
 // with the field "data". Chat: each question is sent on its own with the
 // field "message". The backend keeps one contract at a time, so no IDs are sent.
-const INGEST_WEBHOOK_URL = "https://pauladelaguardia.app.n8n.cloud/webhook-test/8b453356-e0c9-4ea5-8b04-4de6bc81672b";
-const CHAT_WEBHOOK_URL = "https://pauladelaguardia.app.n8n.cloud/webhook-test/4b7aa8f6-46ae-4dec-ac33-2969a30fb100";
+const APP_CONFIG = window.APP_CONFIG || {};
+
+// A placeholder ("YOUR_…") or missing value counts as not set
+function configUrl(name) {
+  const value = String(APP_CONFIG[name] || "").trim();
+  if (/^https?:\/\//i.test(value)) return value;
+  console.error(`[config] ${name} is missing in config.js (see config.example.js).`);
+  return "";
+}
+
+const INGEST_WEBHOOK_URL = configUrl("INGEST_WEBHOOK_URL");
+const CHAT_WEBHOOK_URL = configUrl("CHAT_WEBHOOK_URL");
 
 const NOT_IN_CONTRACT = "This information is not mentioned in the contract.";
 
@@ -191,6 +202,9 @@ async function ingestContract(file) {
   render();
 
   try {
+    if (!INGEST_WEBHOOK_URL) {
+      throw new Error("Indexing failed: the ingestion webhook URL isn't set in config.js.");
+    }
     const body = new FormData();
     body.append("data", file, file.name);
     const res = await fetch(INGEST_WEBHOOK_URL, { method: "POST", body });
@@ -227,6 +241,9 @@ function normalizeResult(data) {
 
 // Do not change: contract with the n8n chat workflow (field "message").
 async function askWebhook(message) {
+  if (!CHAT_WEBHOOK_URL) {
+    throw new Error("The chat webhook URL isn't set in config.js.");
+  }
   const body = new FormData();
   body.append("message", message);
 

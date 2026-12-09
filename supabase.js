@@ -1,15 +1,16 @@
 // ---------- Supabase REST client (no library, no build step) ----------
-// Talks to the project's REST API with the publishable key from env.js.
-// Every request runs as the public (anon) role, so the tables' RLS policies
-// decide what is allowed: insert into feedback; insert and read chat_messages.
+// Talks to the project's REST API with the anon (publishable) key from
+// config.js (window.APP_CONFIG). Every request runs as the public (anon) role,
+// so the tables' RLS policies decide what is allowed: insert into feedback;
+// insert and read chat_messages.
 (() => {
-  const env = window.APP_ENV || {};
-  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const key = String(env.SUPABASE_PUBLISHABLE_KEY || "");
-  const configured = /^https:\/\/.+/.test(baseUrl) && key.length > 0;
+  const config = window.APP_CONFIG || {};
+  const baseUrl = String(config.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const key = String(config.SUPABASE_ANON_KEY || "").trim();
+  const configured = /^https:\/\/.+/.test(baseUrl) && key.length > 0 && !/^YOUR_/.test(key);
 
   if (!configured) {
-    console.warn("[supabase] Not configured: copy env.example.js to env.js and add the URL and publishable key.");
+    console.warn("[supabase] Not configured: copy config.example.js to config.js and add the URL and anon key.");
   }
 
   async function request(path, { method = "GET", body, prefer } = {}) {
